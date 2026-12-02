@@ -1,0 +1,11 @@
+# Caddy obtains and renews TLS certificates for the operator's configured domain.
+{$FOCUS_DOMAIN} {
+    request_body { max_size 1MB }
+    reverse_proxy api:3000
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options "nosniff"
+    }
+    # Access logging is intentionally disabled: bearer/pairing secrets and
+    # request bodies must never be copied into routine operational logs.
+}

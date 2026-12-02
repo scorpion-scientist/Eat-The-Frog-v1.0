@@ -1,0 +1,24 @@
+# Merge with compose.yaml on a VPS. Compose 2.24.4+ supports !override.
+# The API port remains loopback-only; public traffic enters through Caddy TLS.
+services:
+  api:
+    environment:
+      FOCUS_ENVIRONMENT: production
+      FOCUS_DEV_TOKEN: ""
+      FOCUS_OIDC_ISSUER: ${FOCUS_OIDC_ISSUER:?Set OIDC issuer}
+      FOCUS_OIDC_AUDIENCE: ${FOCUS_OIDC_AUDIENCE:?Set API audience}
+      FOCUS_OIDC_JWKS_URL: ${FOCUS_OIDC_JWKS_URL:?Set issuer JWKS URL}
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      FOCUS_DOMAIN: ${FOCUS_DOMAIN:?Set public DNS name}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api]
+    restart: unless-stopped
+volumes:
+  caddy_data:
+  caddy_config:

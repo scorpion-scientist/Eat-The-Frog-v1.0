@@ -1,0 +1,2 @@
+<!-- Release traffic requires TLS. Debug localhost exceptions live in src/debug. -->
+<network-security-config><base-config cleartextTrafficPermitted="false" /></network-security-config>

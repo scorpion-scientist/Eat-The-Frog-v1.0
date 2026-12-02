@@ -1,0 +1,3 @@
+<resources>
+    <string name="accessibility_description">Eat the Frog checks the foreground app package during your focus sessions and opens a focus reminder for apps you selected. It does not read screen content, passwords, or browsing history. You can turn this off in Android settings at any time.</string>
+</resources>

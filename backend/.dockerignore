@@ -1,0 +1,7 @@
+# Keep local databases, caches and development credentials out of image context.
+.venv
+__pycache__
+.pytest_cache
+*.db*
+.env
+tests

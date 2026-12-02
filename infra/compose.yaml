@@ -1,0 +1,32 @@
+# Local-only API publication. Native emulators can use host port forwarding.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: focus
+      POSTGRES_USER: focus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a database password in .env}
+    volumes: ["database:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U focus -d focus"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+  api:
+    build: ../backend
+    environment:
+      FOCUS_DATABASE_URL: postgresql+psycopg://focus:${POSTGRES_PASSWORD}@db:5432/focus
+      FOCUS_ENVIRONMENT: development
+      FOCUS_DEV_TOKEN: ${FOCUS_DEV_TOKEN:?Set a random development token in .env}
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", ".venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/healthz')"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+volumes:
+  database:
