@@ -1,0 +1,16 @@
+# Build outputs and machine-specific credentials must never enter source control.
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.db
+*.db-*
+.gradle/
+**/build/
+android/local.properties
+desktop-agent/bin/
+*.jks
+*.keystore
+.idea/
+.DS_Store
