@@ -7,7 +7,8 @@ its own copy. Guests and router settings are outside the system.
 The original [design document](docs/design-v0.3.html) is the product reference.
 Code comments explain each module's purpose, state transitions and recovery
 constraints. Start with [architecture](docs/architecture.md) and
-[development](docs/development.md).
+[development](docs/development.md). See [verification](docs/verification.md) for
+the checks actually completed and the remaining real-device release gates.
 
 ## Repository map
 

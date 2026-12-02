@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eat-the-frog:policy:1",
+  "title": "Eat the Frog device policy v1",
+  "description": "Full desired device state. Authenticated transport, version ordering and monotonic deadlines are additional client obligations.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "device_id", "policy_version", "session_id", "state", "issued_at", "server_time", "expires_at", "ttl_seconds", "rules"],
+  "properties": {
+    "schema_version": {"const": 1, "description": "Reject unsupported schemas rather than guessing semantics."},
+    "device_id": {"type": "string", "format": "uuid", "description": "Must equal the locally enrolled device ID."},
+    "policy_version": {"type": "integer", "minimum": 0, "description": "Lifetime revision counter for this device; never reset per session."},
+    "session_id": {"type": ["string", "null"], "description": "Originating session; absent for initial/revoked state."},
+    "state": {"enum": ["INACTIVE", "ACTIVE", "ENDED"]},
+    "issued_at": {"type": "string", "format": "date-time"},
+    "server_time": {"type": "string", "format": "date-time", "description": "Fresh fetch timestamp; not part of immutable revision identity."},
+    "expires_at": {"type": ["string", "null"], "format": "date-time", "description": "Absolute server expiry, stable for this revision."},
+    "ttl_seconds": {"type": "integer", "minimum": 0, "maximum": 14400, "description": "Remaining TTL, regenerated at fetch; subtract full transit duration."},
+    "rules": {
+      "type": "array", "maxItems": 256,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["type", "value", "matching_mode"],
+        "properties": {
+          "type": {"enum": ["domain", "android_package"]},
+          "value": {"type": "string", "minLength": 1, "maxLength": 253, "description": "Domain: canonical IDNA ASCII, lowercase and no trailing dot. Package: exact Java package name."},
+          "matching_mode": {"enum": ["exact", "domain_and_subdomains"]}
+        },
+        "if": {"properties": {"type": {"const": "android_package"}}},
+        "then": {"properties": {"matching_mode": {"const": "exact"}}}
+      }
+    }
+  },
+  "allOf": [{
+    "if": {"properties": {"state": {"const": "ACTIVE"}}},
+    "then": {"properties": {"session_id": {"type": "string"}, "expires_at": {"type": "string", "format": "date-time"}}},
+    "else": {"properties": {"rules": {"maxItems": 0}, "ttl_seconds": {"const": 0}}}
+  }]
+}

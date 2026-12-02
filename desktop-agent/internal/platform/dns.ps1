@@ -24,7 +24,7 @@ function Get-SupportedAdapter {
         $_.DestinationPrefix -in @('0.0.0.0/0','::/0') -and $_.State -eq 'Alive'
     } | Select-Object -ExpandProperty InterfaceIndex -Unique)
     if ($indices.Count -ne 1) { throw 'Requires one physical default-route interface' }
-    $adapter = Get-NetAdapter -InterfaceIndex $indices[0]
+    $adapter = Get-NetAdapter | Where-Object { $_.ifIndex -eq $indices[0] }
     if (-not $adapter.HardwareInterface -or $adapter.Status -ne 'Up') { throw 'VPN or virtual networks are unsupported' }
     return $adapter
 }
@@ -91,5 +91,5 @@ foreach ($entry in $journal.families) {
         else { $inputObject | Set-DnsClientServerAddress -ServerAddresses @($entry.servers) }
     }
 }
-Clear-DnsClientCache
+if ($Action -ne 'check') { Clear-DnsClientCache }
 if ($Action -eq 'restore') { Remove-Item -LiteralPath $journalPath }

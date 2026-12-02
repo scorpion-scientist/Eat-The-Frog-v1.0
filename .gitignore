@@ -7,6 +7,7 @@ __pycache__/
 *.db
 *.db-*
 .gradle/
+.kotlin/
 **/build/
 android/local.properties
 desktop-agent/bin/
@@ -14,3 +15,4 @@ desktop-agent/bin/
 *.keystore
 .idea/
 .DS_Store
+/artifacts/

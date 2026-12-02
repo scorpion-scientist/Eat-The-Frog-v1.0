@@ -156,6 +156,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def ack(body: AckInput, agent: Device = Depends(device), db: Session = Depends(database)):
         service.lock_account(db, agent.account_id)
         db.refresh(agent)
+        if agent.revoked_at:
+            raise HTTPException(401, "Device was revoked")
         if body.policy_version != agent.policy_version:
             raise HTTPException(409, "ACK must match the current desired version")
         delivery = db.get(Delivery, (agent.id, body.policy_version))
@@ -171,6 +173,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def heartbeat(body: HeartbeatInput, agent: Device = Depends(device), db: Session = Depends(database)):
         service.lock_account(db, agent.account_id)
         db.refresh(agent)
+        if agent.revoked_at:
+            raise HTTPException(401, "Device was revoked")
         if body.applied_version > agent.policy_version:
             raise HTTPException(409, "Unknown applied version")
         agent.last_seen, agent.health = service.now(), body.model_dump()

@@ -6,12 +6,19 @@ import android.os.SystemClock
 import androidx.room.Room
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Process-scoped dependencies are shared by Compose, accessibility and VPN.
- * A process restart starts with empty enforcement until a fresh policy arrives;
- * persisted Room state establishes a version floor, never a reboot deadline. */
+/**
+ * Process-scoped dependencies are shared by Compose, accessibility and VPN. A process restart
+ * starts with empty enforcement until a fresh policy arrives; persisted Room state establishes a
+ * version floor, never a reboot deadline.
+ */
 class FocusApplication : Application() {
-    lateinit var runtime: FocusRuntime; private set
-    override fun onCreate() { super.onCreate(); runtime = FocusRuntime(this) }
+    lateinit var runtime: FocusRuntime
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        runtime = FocusRuntime(this)
+    }
 }
 
 class FocusRuntime(val app: Application) {
@@ -28,7 +35,8 @@ class FocusRuntime(val app: Application) {
 
     /** Start foreground synchronization only from an explicit user action. */
     fun startAgent() {
-        if (secrets.get("device_token").isNotEmpty()) app.startForegroundService(Intent(app, FocusAgentService::class.java))
+        if (secrets.get("device_token").isNotEmpty())
+            app.startForegroundService(Intent(app, FocusAgentService::class.java))
     }
 }
 

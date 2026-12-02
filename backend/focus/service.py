@@ -134,14 +134,16 @@ def enroll(db: Session, body: EnrollInput) -> dict:
 
 def session_view(db: Session, session: FocusSession) -> dict:
     """Show desired and delivered revisions alongside a session's rules."""
-    devices = db.execute(select(Device, DevicePolicy).join(SessionDevice, SessionDevice.device_id == Device.id)
-                         .join(DevicePolicy, DevicePolicy.device_id == Device.id)
+    devices = db.execute(select(Device).join(SessionDevice, SessionDevice.device_id == Device.id)
                          .where(SessionDevice.session_id == session.id)).all()
     deliveries = []
-    for device, policy in devices:
-        delivery = db.get(Delivery, (device.id, policy.policy_version))
+    for (device,) in devices:
+        # Historical session views must not borrow a later session's revision.
+        delivery = db.scalar(select(Delivery).where(Delivery.device_id == device.id,
+                                                   Delivery.session_id == session.id)
+                             .order_by(Delivery.policy_version.desc()).limit(1))
         deliveries.append({"device_id": device.id, "name": device.name,
-                           "policy_version": policy.policy_version,
+                           "policy_version": delivery.policy_version if delivery else 0,
                            "status": delivery.status if delivery else "pending",
                            "error": delivery.error if delivery else None})
     rules = db.scalars(select(Rule).where(Rule.session_id == session.id)).all()
@@ -195,6 +197,8 @@ def policy_view(db: Session, device: Device) -> dict:
     lock_account(db, device.account_id)
     expire(db, device.account_id)
     db.refresh(device)
+    if device.revoked_at:
+        raise HTTPException(401, "Device was revoked")
     policy = db.get(DevicePolicy, device.id)
     timestamp = now()
     ttl = max(0, math.floor((aware(policy.expires_at) - timestamp).total_seconds())) if policy.expires_at else 0

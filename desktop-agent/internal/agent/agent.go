@@ -24,10 +24,11 @@ import (
 
 // Config never persists a plaintext credential. ProtectedToken is a DPAPI blob.
 type Config struct {
-	API            string `json:"api"`
-	DeviceID       string `json:"device_id"`
-	ProtectedToken []byte `json:"protected_token"`
-	Version        int64  `json:"version"`
+	API            string           `json:"api"`
+	DeviceID       string           `json:"device_id"`
+	ProtectedToken []byte           `json:"protected_token"`
+	Version        int64            `json:"version"`
+	Policy         *policy.Snapshot `json:"last_policy,omitempty"`
 }
 
 // Client uses standard TLS validation and bounded, uncached responses. Redirects
@@ -133,6 +134,11 @@ func Run(dir string) error {
 	}
 	var proxy *resolver.Proxy
 	restore := func() error {
+		if proxy == nil {
+			if _, err := os.Stat(filepath.Join(dir, "dns-journal.json")); os.IsNotExist(err) {
+				return nil
+			}
+		}
 		_, err := platform.DNS("restore", dir)
 		// Keep the proxy alive when restoration fails to preserve DNS connectivity.
 		if err == nil && proxy != nil {
@@ -182,6 +188,8 @@ func Run(dir string) error {
 	networkStatus := "inactive"
 	probeStatus := "unknown"
 	var pending *policy.Snapshot
+	probeDomain := ""
+	lastTick := time.Now()
 	report := func(snapshot policy.Snapshot) {
 		version, active := guard.Status()
 		status := "applied"
@@ -191,7 +199,9 @@ func Run(dir string) error {
 			message = "Local DNS enforcement unavailable; settings restored where possible"
 		}
 		// ACK failure will be retried after the next fetch of this same revision.
-		_ = client.Request(ctx, "POST", "/v1/devices/me/ack", map[string]any{"policy_version": version, "status": status, "error": message}, nil)
+		go func(v int64, s, m string) {
+			_ = client.Request(ctx, "POST", "/v1/devices/me/ack", map[string]any{"policy_version": v, "status": s, "error": m}, nil)
+		}(version, status, message)
 	}
 	for {
 		select {
@@ -201,14 +211,27 @@ func Run(dir string) error {
 			if update.err == nil {
 				if err := guard.Accept(update.snapshot, update.elapsed); err == nil {
 					config.Version, _ = guard.Status()
+					config.Policy = &update.snapshot
 					if err := platform.WriteJSON(filepath.Join(dir, "device.json"), config); err != nil {
 						return err
 					}
 					snapshot := update.snapshot
 					pending = &snapshot
+					probeDomain = ""
+					for _, rule := range snapshot.Rules {
+						if rule.Type == "domain" {
+							probeDomain = rule.Value
+							break
+						}
+					}
 				}
 			}
 		case <-tick.C:
+			current := time.Now()
+			if current.UnixNano()-lastTick.UnixNano()-current.Sub(lastTick).Nanoseconds() > int64(5*time.Second) {
+				guard.Expire()
+			}
+			lastTick = current
 			healthTick++
 			_, active := guard.Status()
 			if !active {
@@ -243,15 +266,7 @@ func Run(dir string) error {
 			}
 			// The watchdog also detects DNS hangs, not just process death.
 			if active && proxy != nil {
-				probeName := ""
-				if pending != nil {
-					for _, r := range pending.Rules {
-						if r.Type == "domain" {
-							probeName = r.Value
-							break
-						}
-					}
-				}
+				probeName := probeDomain
 				if probeName != "" {
 					if err := resolver.Probe(ctx, probeName); err != nil {
 						probeStatus = "failed"

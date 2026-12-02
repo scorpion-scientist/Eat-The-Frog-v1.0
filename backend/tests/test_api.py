@@ -151,3 +151,22 @@ def test_concurrent_start_postgres(client):
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(lambda key: start(client, [device], key).status_code, ["race-key-1", "race-key-2"]))
     assert sorted(results) == [201, 409]
+
+
+def test_key_reuse_changed_inputs_and_historical_end(client):
+    device = paired(client)
+    original = start(client, [device]).json()
+    assert start(client, [device], rules=[{"type": "domain", "value": "example.com"}]).status_code == 409
+    ended = client.post(f"/v1/sessions/{original['id']}/end").json()
+    assert start(client, [device], "new-session-key").status_code == 201
+    assert client.post(f"/v1/sessions/{original['id']}/end").json() == ended
+
+
+def test_atomic_concurrent_redemption_postgres(client):
+    if not os.getenv("TEST_DATABASE_URL"):
+        pytest.skip("Requires PostgreSQL transaction concurrency")
+    token = client.post("/v1/devices/pairing").json()["token"]
+    body = {"token": token, "name": "Contending device", "platform": "windows"}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: client.post("/v1/devices/enroll", json=body).status_code, range(2)))
+    assert sorted(results) == [201, 400]

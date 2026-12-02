@@ -148,3 +148,11 @@ func (g *Guard) Status() (int64, bool) {
 	defer g.mu.RUnlock()
 	return g.version, len(g.rules) > 0 && time.Now().Before(g.deadline)
 }
+
+// Expire fails open after a detected wall/monotonic clock discontinuity. Keeping
+// the revision identity prevents the next equal-version retry extending it.
+func (g *Guard) Expire() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.deadline = time.Now()
+}

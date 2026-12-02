@@ -110,10 +110,11 @@ Build with Go 1.23+ from `desktop-agent/`:
 ```sh
 go mod download
 go test ./...
-GOOS=windows GOARCH=amd64 go build -o bin/focus-agent.exe ./cmd/focus-agent
+go build -o bin/focus-agent.exe ./cmd/focus-agent
 ```
 
-On Windows, use an elevated PowerShell terminal:
+Build on Windows, or prefix the build with `GOOS=windows GOARCH=amd64` when
+cross-compiling from a Unix shell. On Windows, use an elevated PowerShell terminal:
 
 ```powershell
 .\install.ps1
